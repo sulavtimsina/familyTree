@@ -1,0 +1,124 @@
+{
+  "meta": {
+    "name": "Family Tree Design System",
+    "version": "1.0.0",
+    "description": "Design tokens for the Family Tree application"
+  },
+  "colors": {
+    "dark": {
+      "bg": "#0f172a",
+      "surface": "#1e293b",
+      "surface2": "#334155",
+      "text": "#f1f5f9",
+      "text2": "#94a3b8",
+      "accent": "#22c55e",
+      "accent2": "#16a34a",
+      "danger": "#ef4444",
+      "border": "#475569",
+      "male": "#3b82f6",
+      "female": "#ec4899",
+      "other": "#a855f7",
+      "facebook": "#1877f2",
+      "facebookHover": "#1565c0",
+      "spouse": "#22c55e",
+      "sibling": "#a855f7"
+    },
+    "light": {
+      "bg": "#f8fafc",
+      "surface": "#ffffff",
+      "surface2": "#e2e8f0",
+      "text": "#0f172a",
+      "text2": "#64748b",
+      "accent": "#16a34a",
+      "accent2": "#15803d",
+      "danger": "#dc2626",
+      "border": "#cbd5e1",
+      "male": "#2563eb",
+      "female": "#db2777",
+      "other": "#9333ea",
+      "facebook": "#1877f2",
+      "facebookHover": "#1565c0",
+      "spouse": "#16a34a",
+      "sibling": "#9333ea"
+    }
+  },
+  "typography": {
+    "fontFamily": "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    "scale": {
+      "xs": "11px",
+      "sm": "12px",
+      "base": "13px",
+      "md": "14px",
+      "lg": "15px",
+      "xl": "18px",
+      "2xl": "20px",
+      "3xl": "28px"
+    },
+    "weight": {
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600,
+      "bold": 700
+    },
+    "lineHeight": {
+      "tight": 1.2,
+      "normal": 1.5,
+      "relaxed": 1.75
+    }
+  },
+  "spacing": {
+    "2": "2px",
+    "4": "4px",
+    "6": "6px",
+    "8": "8px",
+    "10": "10px",
+    "12": "12px",
+    "16": "16px",
+    "20": "20px",
+    "24": "24px",
+    "32": "32px",
+    "40": "40px"
+  },
+  "radius": {
+    "sm": "4px",
+    "md": "6px",
+    "lg": "8px",
+    "xl": "12px",
+    "full": "50%"
+  },
+  "shadows": {
+    "sm": "0 1px 3px rgba(0,0,0,.1)",
+    "md": "0 4px 12px rgba(0,0,0,.15)",
+    "lg": "0 4px 24px rgba(0,0,0,.3)",
+    "glow-accent": "0 0 20px rgba(34,197,94,.2)",
+    "glow-search": "0 0 20px rgba(250,204,21,.4)",
+    "drag": "0 8px 32px rgba(0,0,0,.5)"
+  },
+  "sizing": {
+    "sidebar": "280px",
+    "modal": "480px",
+    "modalSmall": "400px",
+    "modalMedium": "520px",
+    "authBox": "420px",
+    "avatar": {
+      "sm": "36px",
+      "md": "48px"
+    },
+    "treeNode": {
+      "width": "170px",
+      "height": "110px"
+    },
+    "zoomBtn": "36px"
+  },
+  "transitions": {
+    "fast": "all .2s",
+    "medium": "all .3s"
+  },
+  "zIndex": {
+    "treeNode": 1,
+    "dragging": 50,
+    "zoomControls": 10,
+    "modal": 100,
+    "toast": 200
+  }
+}

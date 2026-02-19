@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Family Tree</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0f172a; --surface: #1e293b; --surface2: #334155;
+  --text: #f1f5f9; --text2: #94a3b8; --accent: #22c55e;
+  --accent2: #16a34a; --danger: #ef4444; --border: #475569;
+  --male: #3b82f6; --female: #ec4899; --other: #a855f7;
+  --radius: 12px; --shadow: 0 4px 24px rgba(0,0,0,.3);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+/* ─── Auth Screen ─── */
+.auth-container { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+.auth-box { background: var(--surface); border-radius: var(--radius); padding: 40px; width: 100%; max-width: 420px; box-shadow: var(--shadow); }
+.auth-box h1 { font-size: 28px; margin-bottom: 8px; text-align: center; }
+.auth-box h1 span { color: var(--accent); }
+.auth-box p.subtitle { color: var(--text2); text-align: center; margin-bottom: 32px; }
+.auth-tabs { display: flex; gap: 0; margin-bottom: 24px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+.auth-tab { flex: 1; padding: 10px; text-align: center; cursor: pointer; background: transparent; color: var(--text2); border: none; font-size: 14px; font-weight: 600; transition: all .2s; }
+.auth-tab.active { background: var(--accent); color: #fff; }
+.form-group { margin-bottom: 16px; }
+.form-group label { display: block; font-size: 13px; color: var(--text2); margin-bottom: 6px; }
+.form-group input { width: 100%; padding: 12px 16px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 15px; outline: none; transition: border .2s; }
+.form-group input:focus { border-color: var(--accent); }
+.btn { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; transition: all .2s; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent2); }
+.btn-facebook { background: #1877f2; color: #fff; margin-top: 12px; }
+.btn-facebook:hover { background: #1565c0; }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-secondary { background: var(--surface2); color: var(--text); }
+.btn-secondary:hover { background: var(--border); }
+.divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: var(--text2); font-size: 13px; }
+.divider::before, .divider::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
+.error-msg { background: #ef444420; color: var(--danger); padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 16px; display: none; }
+.demo-hint { text-align: center; margin-top: 16px; font-size: 12px; color: var(--text2); }
+
+/* ─── App Layout ─── */
+.app { display: none; height: 100vh; flex-direction: column; }
+.app.active { display: flex; }
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 12px 24px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.topbar h2 { font-size: 18px; }
+.topbar h2 span { color: var(--accent); }
+.topbar-right { display: flex; align-items: center; gap: 16px; }
+.user-info { color: var(--text2); font-size: 14px; }
+.btn-sm { padding: 6px 16px; font-size: 13px; border-radius: 6px; border: none; cursor: pointer; font-weight: 600; }
+
+/* ─── Main Content ─── */
+.main { flex: 1; display: flex; overflow: hidden; }
+.sidebar { width: 280px; background: var(--surface); border-right: 1px solid var(--border); padding: 20px; overflow-y: auto; }
+.sidebar h3 { font-size: 14px; color: var(--text2); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; }
+.member-list { list-style: none; }
+.member-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 8px; cursor: pointer; transition: background .2s; margin-bottom: 4px; }
+.member-item:hover, .member-item.selected { background: var(--surface2); }
+.member-avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; color: #fff; flex-shrink: 0; }
+.member-avatar.male { background: var(--male); }
+.member-avatar.female { background: var(--female); }
+.member-avatar.other { background: var(--other); }
+.member-name { font-size: 14px; font-weight: 500; }
+.member-dates { font-size: 11px; color: var(--text2); }
+.add-member-btn { width: 100%; padding: 10px; margin-top: 16px; border: 2px dashed var(--border); border-radius: 8px; background: transparent; color: var(--accent); cursor: pointer; font-size: 14px; font-weight: 600; transition: all .2s; }
+.add-member-btn:hover { border-color: var(--accent); background: var(--accent)10; }
+
+/* ─── Search & Filter ─── */
+.search-bar { margin-bottom: 12px; }
+.search-bar input { width: 100%; padding: 8px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 13px; outline: none; }
+.search-bar input:focus { border-color: var(--accent); }
+.search-bar input::placeholder { color: var(--text2); }
+.filter-row { display: flex; gap: 6px; margin-bottom: 12px; }
+.filter-row select { flex: 1; padding: 6px 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 12px; cursor: pointer; }
+.filter-row select:focus { border-color: var(--accent); outline: none; }
+.search-clear { display: inline-block; margin-top: 6px; font-size: 11px; color: var(--accent); cursor: pointer; border: none; background: none; }
+.search-clear:hover { text-decoration: underline; }
+.tree-node.search-dim { opacity: 0.2; }
+.tree-node.search-highlight { border-color: #facc15 !important; box-shadow: 0 0 20px rgba(250,204,21,.4) !important; }
+
+/* ─── Tree Canvas ─── */
+.tree-area { flex: 1; position: relative; overflow: hidden; cursor: grab; }
+.tree-area.panning { cursor: grabbing; }
+.tree-viewport { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.tree-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: var(--text2); gap: 16px; position: absolute; inset: 0; }
+.tree-empty .icon { font-size: 64px; }
+.tree-empty p { font-size: 16px; }
+.zoom-controls { position: absolute; bottom: 20px; right: 20px; display: flex; flex-direction: column; gap: 6px; z-index: 10; }
+.zoom-btn { width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.zoom-btn:hover { background: var(--surface2); }
+.zoom-info { font-size: 11px; color: var(--text2); text-align: center; }
+
+/* ─── Tree Nodes ─── */
+.tree-node { position: absolute; background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius); padding: 16px; min-width: 160px; text-align: center; cursor: grab; user-select: none; transition: border-color .2s, box-shadow .2s; }
+.tree-node.dragging { z-index: 50; box-shadow: 0 8px 32px rgba(0,0,0,.5); border-color: var(--accent); cursor: grabbing; }
+.tree-node:hover { border-color: var(--accent); box-shadow: 0 0 20px rgba(34,197,94,.2); }
+.tree-node .node-avatar { width: 48px; height: 48px; border-radius: 50%; margin: 0 auto 8px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 700; color: #fff; }
+.tree-node .node-name { font-weight: 600; font-size: 14px; }
+.tree-node .node-dates { font-size: 11px; color: var(--text2); margin-top: 4px; }
+
+/* ─── SVG Lines ─── */
+.tree-lines { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+.tree-lines path { fill: none; stroke: var(--border); stroke-width: 2; }
+.tree-lines path.spouse-line { stroke: var(--accent); stroke-dasharray: 6 4; }
+.tree-lines path.sibling-line { stroke: var(--other); stroke-dasharray: 4 4; opacity: 0.5; }
+
+/* ─── Modal ─── */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 100; align-items: center; justify-content: center; }
+.modal-overlay.active { display: flex; }
+.modal { background: var(--surface); border-radius: var(--radius); padding: 32px; width: 100%; max-width: 480px; box-shadow: var(--shadow); }
+.modal h3 { margin-bottom: 20px; font-size: 20px; }
+.modal-actions { display: flex; gap: 12px; margin-top: 24px; }
+.modal-actions .btn { flex: 1; }
+
+/* ─── Relationship selector ─── */
+.rel-section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.rel-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.rel-row select { flex: 1; padding: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 13px; }
+.rel-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; background: var(--surface2); color: var(--text2); margin: 2px; }
+
+/* ─── Toast ─── */
+.toast { position: fixed; bottom: 24px; right: 24px; background: var(--accent); color: #fff; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 600; z-index: 200; display: none; box-shadow: var(--shadow); }
+.toast.error { background: var(--danger); }
+.toast.active { display: block; animation: slideIn .3s; }
+@keyframes slideIn { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+/* ─── Tree Selector ─── */
+.tree-selector { display: flex; align-items: center; gap: 8px; }
+.tree-select { padding: 6px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 13px; cursor: pointer; max-width: 200px; }
+.tree-select:focus { border-color: var(--accent); outline: none; }
+.btn-icon { width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface2); color: var(--text); cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+.btn-icon:hover { background: var(--border); }
+.invite-badge { position: relative; }
+.invite-badge::after { content: attr(data-count); position: absolute; top: -4px; right: -4px; background: var(--danger); color: #fff; font-size: 9px; font-weight: 700; width: 16px; height: 16px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.invite-badge[data-count="0"]::after { display: none; }
+
+/* ─── Manage Tree Modal ─── */
+.tab-bar { display: flex; gap: 0; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); margin-bottom: 16px; }
+.tab-btn { flex: 1; padding: 8px; text-align: center; cursor: pointer; background: transparent; color: var(--text2); border: none; font-size: 12px; font-weight: 600; transition: all .2s; }
+.tab-btn.active { background: var(--accent); color: #fff; }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+.collab-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 8px; background: var(--bg); margin-bottom: 6px; }
+.collab-info { font-size: 13px; }
+.collab-role { font-size: 11px; color: var(--accent); font-weight: 600; text-transform: uppercase; }
+.collab-actions { display: flex; align-items: center; gap: 6px; }
+.collab-actions select { padding: 4px 8px; background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; color: var(--text); font-size: 11px; }
+.collab-actions button { padding: 4px 8px; border: none; border-radius: 4px; font-size: 11px; cursor: pointer; }
+
+.invite-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 8px; background: var(--bg); margin-bottom: 6px; font-size: 13px; }
+.link-item { padding: 10px 12px; border-radius: 8px; background: var(--bg); margin-bottom: 6px; }
+.link-token { font-family: monospace; font-size: 11px; color: var(--accent); word-break: break-all; }
+.link-meta { font-size: 11px; color: var(--text2); margin-top: 4px; }
+
+.inline-form { display: flex; gap: 6px; margin-top: 10px; }
+.inline-form input, .inline-form select { flex: 1; padding: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; color: var(--text); font-size: 13px; }
+
+/* ─── Pending Invites Panel ─── */
+.pending-panel { background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius); padding: 16px; margin: 16px; }
+.pending-panel h4 { margin-bottom: 12px; font-size: 14px; color: var(--accent); }
+.pending-invite { display: flex; align-items: center; justify-content: space-between; padding: 8px; background: var(--bg); border-radius: 8px; margin-bottom: 6px; font-size: 13px; }
+.pending-invite .invite-actions { display: flex; gap: 6px; }
+.pending-invite .invite-actions button { padding: 4px 12px; border: none; border-radius: 4px; font-size: 12px; cursor: pointer; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<!-- ─── AUTH SCREEN ─── -->
+<div class="auth-container" id="authScreen">
+  <div class="auth-box">
+    <h1>🌳 Family <span>Tree</span></h1>
+    <p class="subtitle">Map your family history</p>
+
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="showAuthTab('login')">Login</button>
+      <button class="auth-tab" onclick="showAuthTab('register')">Register</button>
+    </div>
+
+    <div class="error-msg" id="authError"></div>
+
+    <!-- Login Form -->
+    <form id="loginForm" onsubmit="handleLogin(event)">
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="loginEmail" placeholder="demo@family.tree" required>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="loginPassword" placeholder="demo123" required>
+      </div>
+      <button type="submit" class="btn btn-primary">Log In</button>
+      <div class="divider">or</div>
+      <button type="button" class="btn btn-facebook" onclick="handleFacebookLogin()">🔵 Continue with Facebook</button>
+      <p class="demo-hint">Demo: demo@family.tree / demo123</p>
+    </form>
+
+    <!-- Register Form -->
+    <form id="registerForm" style="display:none" onsubmit="handleRegister(event)">
+      <div class="form-group">
+        <label>Name</label>
+        <input type="text" id="regName" placeholder="Your name" required>
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="regEmail" placeholder="you@example.com" required>
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="regPassword" placeholder="Min 6 characters" required minlength="6">
+      </div>
+      <button type="submit" class="btn btn-primary">Create Account</button>
+      <div class="divider">or</div>
+      <button type="button" class="btn btn-facebook" onclick="handleFacebookLogin()">🔵 Continue with Facebook</button>
+    </form>
+  </div>
+</div>
+
+<!-- ─── APP ─── -->
+<div class="app" id="appScreen">
+  <div class="topbar">
+    <h2>🌳 Family <span>Tree</span></h2>
+    <div class="tree-selector">
+      <select class="tree-select" id="treeSelect" onchange="switchTree()"></select>
+      <button class="btn-icon" onclick="openCreateTree()" title="New tree">＋</button>
+      <button class="btn-icon" onclick="openManageTree()" title="Manage tree" id="manageTreeBtn">⚙</button>
+      <button class="btn-icon invite-badge" data-count="0" id="pendingInvitesBtn" onclick="openPendingInvites()" title="Pending invitations">✉</button>
+      <button class="btn-icon" onclick="openRelCalc()" title="Relationship calculator">🔗</button>
+      <button class="btn-icon" onclick="exportGedcom()" title="Export GEDCOM">📤</button>
+      <button class="btn-icon" onclick="openImportGedcom()" title="Import GEDCOM">📥</button>
+    </div>
+    <div class="topbar-right">
+      <span class="user-info" id="userName"></span>
+      <button class="btn-sm btn-secondary" onclick="handleLogout()">Logout</button>
+    </div>
+  </div>
+  <div class="main">
+    <div class="sidebar">
+      <h3>Family Members</h3>
+      <div class="search-bar">
+        <input type="text" id="searchInput" placeholder="🔍 Search by name..." oninput="applySearchFilter()">
+      </div>
+      <div class="filter-row">
+        <select id="filterGender" onchange="applySearchFilter()">
+          <option value="">All genders</option>
+          <option value="male">Male</option>
+          <option value="female">Female</option>
+          <option value="other">Other</option>
+        </select>
+        <select id="filterStatus" onchange="applySearchFilter()">
+          <option value="">All</option>
+          <option value="living">Living</option>
+          <option value="deceased">Deceased</option>
+        </select>
+      </div>
+      <button class="search-clear" id="clearSearchBtn" style="display:none" onclick="clearSearch()">✕ Clear filters</button>
+      <ul class="member-list" id="memberList"></ul>
+      <button class="add-member-btn" onclick="openAddMember()">+ Add Member</button>
+    </div>
+    <div class="tree-area" id="treeArea">
+      <div class="tree-viewport" id="treeViewport">
+        <svg class="tree-lines" id="treeLines"></svg>
+        <div class="tree-container" id="treeContainer"></div>
+      </div>
+      <div class="zoom-controls">
+        <button class="zoom-btn" onclick="treeZoom(0.2)" title="Zoom in">+</button>
+        <div class="zoom-info" id="zoomLevel">100%</div>
+        <button class="zoom-btn" onclick="treeZoom(-0.2)" title="Zoom out">−</button>
+        <button class="zoom-btn" onclick="treeResetView()" title="Reset view" style="font-size:13px;">⟲</button>
+        <button class="zoom-btn" onclick="autoLayout()" title="Auto-layout" style="font-size:13px;">⊞</button>
+        <div style="border-top:1px solid var(--border);margin:4px 0;"></div>
+        <button class="zoom-btn" onclick="exportTree('png')" title="Export as PNG" style="font-size:12px;">📷</button>
+        <button class="zoom-btn" onclick="exportTree('pdf')" title="Export as PDF" style="font-size:12px;">📄</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── GEDCOM IMPORT MODAL ─── -->
+<div class="modal-overlay" id="gedcomImportModal">
+  <div class="modal" style="max-width:500px;">
+    <h3>📥 Import GEDCOM</h3>
+    <p style="color:var(--text2);font-size:13px;margin-bottom:16px;">Upload a .ged file to import family members and relationships into this tree.</p>
+    <div class="form-group">
+      <label>GEDCOM File</label>
+      <input type="file" id="gedcomFileInput" accept=".ged,.gedcom" style="width:100%;padding:8px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);">
+    </div>
+    <div id="gedcomImportResult" style="margin-top:12px;padding:12px;background:var(--bg);border-radius:8px;display:none;"></div>
+    <div style="text-align:right;margin-top:16px;display:flex;gap:8px;justify-content:flex-end;">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('gedcomImportModal')">Close</button>
+      <button type="button" class="btn btn-primary" onclick="doGedcomImport()">Import</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── RELATIONSHIP CALCULATOR MODAL ─── -->
+<div class="modal-overlay" id="relCalcModal">
+  <div class="modal" style="max-width:440px;">
+    <h3>🔗 Relationship Calculator</h3>
+    <p style="color:var(--text2);font-size:13px;margin-bottom:16px;">Select two family members to find how they're related.</p>
+    <div class="form-group">
+      <label>Person A</label>
+      <select id="relCalcFrom" class="form-control" onchange="calcRelationship()"></select>
+    </div>
+    <div class="form-group">
+      <label>Person B</label>
+      <select id="relCalcTo" class="form-control" onchange="calcRelationship()"></select>
+    </div>
+    <div id="relCalcResult" style="margin-top:16px;padding:16px;background:var(--bg);border-radius:8px;display:none;">
+      <div id="relCalcLabel" style="font-size:20px;font-weight:700;text-align:center;margin-bottom:8px;"></div>
+      <div id="relCalcPath" style="font-size:13px;color:var(--text2);text-align:center;"></div>
+    </div>
+    <div style="text-align:right;margin-top:16px;">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('relCalcModal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── ADD/EDIT MEMBER MODAL ─── -->
+<div class="modal-overlay" id="memberModal">
+  <div class="modal">
+    <h3 id="memberModalTitle">Add Family Member</h3>
+    <div class="error-msg" id="memberError"></div>
+    <form onsubmit="saveMember(event)">
+      <input type="hidden" id="memberId">
+      <div class="form-group">
+        <label>First Name *</label>
+        <input type="text" id="memFirstName" required>
+      </div>
+      <div class="form-group">
+        <label>Last Name</label>
+        <input type="text" id="memLastName">
+      </div>
+      <div class="form-group">
+        <label>Gender</label>
+        <select id="memGender" style="width:100%;padding:12px 16px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:15px;">
+          <option value="male">Male</option>
+          <option value="female">Female</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Birth Date</label>
+        <input type="date" id="memBirth" style="color-scheme:dark">
+      </div>
+      <div class="form-group" style="display:flex;align-items:center;gap:8px;">
+        <input type="checkbox" id="memDeceased" onchange="toggleDeathDate()" style="width:18px;height:18px;accent-color:var(--accent);">
+        <label for="memDeceased" style="margin:0;cursor:pointer;">Deceased</label>
+      </div>
+      <div class="form-group" id="deathDateGroup" style="display:none;">
+        <label>Death Date</label>
+        <input type="date" id="memDeath" style="color-scheme:dark">
+      </div>
+      <div class="form-group">
+        <label>Photo</label>
+        <input type="file" id="memPhoto" accept="image/*" style="width:100%;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;">
+        <img id="memPhotoPreview" style="display:none;max-width:80px;max-height:80px;border-radius:8px;margin-top:8px;object-fit:cover;">
+      </div>
+      <div class="form-group">
+        <label>Bio</label>
+        <textarea id="memBio" rows="2" style="width:100%;padding:12px 16px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;resize:vertical;font-family:inherit;"></textarea>
+      </div>
+
+      <!-- Relationships (only in edit mode) -->
+      <div class="rel-section" id="relSection" style="display:none">
+        <label style="font-size:13px;color:var(--text2);">Relationships</label>
+        <div id="relList"></div>
+        <div class="rel-row" style="margin-top:8px">
+          <select id="relType">
+            <option value="parent">Parent of</option>
+            <option value="child">Child of</option>
+            <option value="spouse">Spouse of</option>
+            <option value="sibling">Sibling of</option>
+          </select>
+          <select id="relTarget"></select>
+          <button type="button" class="btn-sm btn-primary" onclick="addRelationship()">Add</button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('memberModal')">Cancel</button>
+        <button type="button" class="btn btn-danger" id="deleteBtn" style="display:none" onclick="deleteMember()">Delete</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ─── CREATE TREE MODAL ─── -->
+<div class="modal-overlay" id="createTreeModal">
+  <div class="modal" style="max-width:400px;">
+    <h3>Create New Tree</h3>
+    <form onsubmit="createTree(event)">
+      <div class="form-group">
+        <label>Tree Name *</label>
+        <input type="text" id="newTreeName" placeholder="e.g. Smith Family" required>
+      </div>
+      <div class="form-group">
+        <label>Description</label>
+        <input type="text" id="newTreeDesc" placeholder="Optional description">
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('createTreeModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ─── MANAGE TREE MODAL ─── -->
+<div class="modal-overlay" id="manageTreeModal">
+  <div class="modal" style="max-width:520px;">
+    <h3 id="manageTreeTitle">Manage Tree</h3>
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="showManageTab('collabs')">Collaborators</button>
+      <button class="tab-btn" onclick="showManageTab('invites')">Invitations</button>
+      <button class="tab-btn" onclick="showManageTab('links')">Share Links</button>
+      <button class="tab-btn" onclick="showManageTab('privacy')">Privacy</button>
+    </div>
+
+    <!-- Collaborators Tab -->
+    <div class="tab-content active" id="tab-collabs">
+      <div id="collabList"></div>
+    </div>
+
+    <!-- Invitations Tab -->
+    <div class="tab-content" id="tab-invites">
+      <div id="inviteList"></div>
+      <div class="inline-form">
+        <input type="email" id="inviteEmail" placeholder="Email address">
+        <select id="inviteRole">
+          <option value="editor">Editor</option>
+          <option value="contributor">Contributor</option>
+          <option value="viewer">Viewer</option>
+        </select>
+        <button type="button" class="btn-sm btn-primary" onclick="sendInvite()">Invite</button>
+      </div>
+    </div>
+
+    <!-- Share Links Tab -->
+    <div class="tab-content" id="tab-links">
+      <div id="shareLinkList"></div>
+      <div class="inline-form">
+        <select id="linkRole">
+          <option value="viewer">Viewer</option>
+          <option value="contributor">Contributor</option>
+          <option value="editor">Editor</option>
+        </select>
+        <button type="button" class="btn-sm btn-primary" onclick="createShareLink()">Create Link</button>
+      </div>
+    </div>
+
+    <!-- Privacy Tab -->
+    <div class="tab-content" id="tab-privacy">
+      <p style="color:#94a3b8;font-size:13px;margin-bottom:12px;">Control what viewers can see for living family members.</p>
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;">
+        <input type="checkbox" id="privacyHideLiving" onchange="savePrivacySettings()">
+        <span>Hide birth dates &amp; bios of living members from viewers</span>
+      </label>
+      <p style="color:#64748b;font-size:12px;margin-top:8px;">When enabled, viewers will see names and photos but not birth dates or bios for anyone without a death date. Owners, editors, and contributors always see full details.</p>
+    </div>
+
+    <div class="modal-actions" style="margin-top:16px;">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('manageTreeModal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ─── PENDING INVITATIONS MODAL ─── -->
+<div class="modal-overlay" id="pendingInvitesModal">
+  <div class="modal" style="max-width:440px;">
+    <h3>Pending Invitations</h3>
+    <div id="pendingInvitesList"></div>
+    <div class="modal-actions" style="margin-top:16px;">
+      <button type="button" class="btn btn-secondary" onclick="closeModal('pendingInvitesModal')">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── State ─────────────────────────────────────────────────
+let token = localStorage.getItem('ft_token');
+let currentUser = null;
+let members = [];
+let relationships = [];
+let selectedMemberId = null;
+let userTrees = [];
+let currentTreeId = localStorage.getItem('ft_currentTree') || null;
+let pendingInvites = [];
+
+// ─── API helper ────────────────────────────────────────────
+async function api(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`/api${path}`, { ...opts, headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Request failed');
+  return data;
+}
+
+function toast(msg, isError = false) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast active' + (isError ? ' error' : '');
+  setTimeout(() => t.className = 'toast', 3000);
+}
+
+// ─── Auth ──────────────────────────────────────────────────
+function showAuthTab(tab) {
+  document.querySelectorAll('.auth-tab').forEach((t, i) => {
+    t.classList.toggle('active', (tab === 'login' && i === 0) || (tab === 'register' && i === 1));
+  });
+  document.getElementById('loginForm').style.display = tab === 'login' ? 'block' : 'none';
+  document.getElementById('registerForm').style.display = tab === 'register' ? 'block' : 'none';
+  document.getElementById('authError').style.display = 'none';
+}
+
+function showAuthError(msg) {
+  const el = document.getElementById('authError');
+  el.textContent = msg; el.style.display = 'block';
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  try {
+    const data = await api('/auth/login', { method: 'POST', body: {
+      email: document.getElementById('loginEmail').value,
+      password: document.getElementById('loginPassword').value
+    }});
+    token = data.token;
+    localStorage.setItem('ft_token', token);
+    currentUser = data.user;
+    showApp();
+  } catch (err) { showAuthError(err.message); }
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  try {
+    const data = await api('/auth/register', { method: 'POST', body: {
+      name: document.getElementById('regName').value,
+      email: document.getElementById('regEmail').value,
+      password: document.getElementById('regPassword').value
+    }});
+    token = data.token;
+    localStorage.setItem('ft_token', token);
+    currentUser = data.user;
+    showApp();
+  } catch (err) { showAuthError(err.message); }
+}
+
+async function handleFacebookLogin() {
+  try {
+    const fbToken = 'dummy_' + Math.random().toString(36).slice(2);
+    const data = await api('/auth/facebook', { method: 'POST', body: { fbToken }});
+    token = data.token;
+    localStorage.setItem('ft_token', token);
+    currentUser = data.user;
+    showApp();
+  } catch (err) { showAuthError(err.message); }
+}
+
+async function handleLogout() {
+  try { await api('/auth/logout', { method: 'POST' }); } catch {}
+  token = null; currentUser = null;
+  localStorage.removeItem('ft_token');
+  document.getElementById('authScreen').style.display = 'flex';
+  document.getElementById('appScreen').classList.remove('active');
+}
+
+// ─── App init ──────────────────────────────────────────────
+async function showApp() {
+  document.getElementById('authScreen').style.display = 'none';
+  document.getElementById('appScreen').classList.add('active');
+  document.getElementById('userName').textContent = currentUser.name;
+  await loadTrees();
+  await loadPendingInvites();
+}
+
+async function loadTrees() {
+  try {
+    userTrees = await api('/trees');
+    const sel = document.getElementById('treeSelect');
+    if (userTrees.length === 0) {
+      sel.innerHTML = '<option value="">No trees — create one!</option>';
+      currentTreeId = null;
+      members = []; relationships = [];
+      renderSidebar(); renderTree();
+      return;
+    }
+    // If stored tree not in list, pick first
+    if (!currentTreeId || !userTrees.find(t => t.id === currentTreeId)) {
+      currentTreeId = userTrees[0].id;
+    }
+    localStorage.setItem('ft_currentTree', currentTreeId);
+    sel.innerHTML = userTrees.map(t =>
+      `<option value="${t.id}" ${t.id === currentTreeId ? 'selected' : ''}>${esc(t.name)} (${t.role})</option>`
+    ).join('');
+    await loadData();
+  } catch (err) {
+    if (err.message.includes('authenticated') || err.message.includes('expired')) handleLogout();
+    else toast(err.message, true);
+  }
+}
+
+async function switchTree() {
+  currentTreeId = document.getElementById('treeSelect').value;
+  localStorage.setItem('ft_currentTree', currentTreeId);
+  nodePositions = {};
+  selectedMemberId = null;
+  await loadData();
+}
+
+async function loadData() {
+  if (!currentTreeId) return;
+  try {
+    members = await api(`/trees/${currentTreeId}/members`);
+    relationships = await api(`/trees/${currentTreeId}/relationships`);
+    renderSidebar();
+    renderTree();
+  } catch (err) {
+    if (err.message.includes('authenticated') || err.message.includes('expired')) handleLogout();
+    else toast(err.message, true);
+  }
+}
+
+async function loadPendingInvites() {
+  try {
+    pendingInvites = await api('/invitations/mine');
+    const btn = document.getElementById('pendingInvitesBtn');
+    btn.dataset.count = pendingInvites.length;
+  } catch {}
+}
+
+// ─── Sidebar ───────────────────────────────────────────────
+function renderSidebar() {
+  const list = document.getElementById('memberList');
+  const displayMembers = filteredMemberIds ? members.filter(m => filteredMemberIds.has(m.id)) : members;
+  if (members.length === 0) {
+    list.innerHTML = '<li style="color:var(--text2);font-size:13px;padding:10px;">No members yet. Add your first family member!</li>';
+    return;
+  }
+  if (displayMembers.length === 0) {
+    list.innerHTML = '<li style="color:var(--text2);font-size:13px;padding:10px;">No matches found.</li>';
+    return;
+  }
+  list.innerHTML = displayMembers.map(m => {
+    const avatarHtml = m.photo
+      ? `<img src="${m.photo}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;flex-shrink:0;">`
+      : `<div class="member-avatar ${m.gender}">${(m.firstName[0] || '').toUpperCase()}</div>`;
+    return `
+    <li class="member-item ${m.id === selectedMemberId ? 'selected' : ''}" onclick="selectMember('${m.id}')">
+      ${avatarHtml}
+      <div>
+        <div class="member-name">${esc(m.firstName)} ${esc(m.lastName)}</div>
+        <div class="member-dates">${m._privacyRedacted ? '🔒 Private' : (m.birthDate || '?') + (m.deathDate ? ' – ' + m.deathDate : '')}</div>
+      </div>
+    </li>`;
+  }).join('');
+}
+
+// ─── Search & Filter ───────────────────────────────────────
+let filteredMemberIds = null; // null = no filter active, Set = active
+
+function getFilteredMembers() {
+  const query = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
+  const gender = document.getElementById('filterGender')?.value || '';
+  const status = document.getElementById('filterStatus')?.value || '';
+
+  if (!query && !gender && !status) return null; // no filter
+
+  return members.filter(m => {
+    if (query) {
+      const full = `${m.firstName} ${m.lastName}`.toLowerCase();
+      if (!full.includes(query)) return false;
+    }
+    if (gender && m.gender !== gender) return false;
+    if (status === 'deceased' && !m.deathDate && !m.deceased) return false;
+    if (status === 'living' && (m.deathDate || m.deceased)) return false;
+    return true;
+  });
+}
+
+function applySearchFilter() {
+  const filtered = getFilteredMembers();
+  filteredMemberIds = filtered ? new Set(filtered.map(m => m.id)) : null;
+
+  const clearBtn = document.getElementById('clearSearchBtn');
+  if (clearBtn) clearBtn.style.display = filteredMemberIds ? 'inline-block' : 'none';
+
+  renderSidebar();
+  applyTreeHighlights();
+}
+
+function clearSearch() {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('filterGender').value = '';
+  document.getElementById('filterStatus').value = '';
+  applySearchFilter();
+}
+
+function applyTreeHighlights() {
+  document.querySelectorAll('.tree-node').forEach(node => {
+    node.classList.remove('search-dim', 'search-highlight');
+    if (filteredMemberIds) {
+      const mid = node.dataset.mid;
+      if (filteredMemberIds.has(mid)) {
+        node.classList.add('search-highlight');
+      } else {
+        node.classList.add('search-dim');
+      }
+    }
+  });
+}
+
+function selectMember(id) {
+  selectedMemberId = id;
+  renderSidebar();
+  openEditMember(id);
+}
+
+// ─── Pan / Zoom state ──────────────────────────────────────
+let viewX = 0, viewY = 0, viewScale = 1;
+let isPanning = false, panStartX = 0, panStartY = 0;
+let nodePositions = {}; // { memberId: { x, y } }
+
+function applyTransform() {
+  const vp = document.getElementById('treeViewport');
+  vp.style.transform = `translate(${viewX}px, ${viewY}px) scale(${viewScale})`;
+  document.getElementById('zoomLevel').textContent = Math.round(viewScale * 100) + '%';
+}
+
+function treeZoom(delta) {
+  viewScale = Math.max(0.2, Math.min(3, viewScale + delta));
+  applyTransform();
+}
+
+function treeResetView() {
+  viewX = 0; viewY = 0; viewScale = 1;
+  applyTransform();
+}
+
+// Pan via mouse on tree area
+(function initPanZoom() {
+  const area = document.getElementById('treeArea');
+  area.addEventListener('mousedown', e => {
+    if (e.target.closest('.tree-node') || e.target.closest('.zoom-controls')) return;
+    isPanning = true; panStartX = e.clientX - viewX; panStartY = e.clientY - viewY;
+    area.classList.add('panning');
+  });
+  window.addEventListener('mousemove', e => {
+    if (!isPanning) return;
+    viewX = e.clientX - panStartX; viewY = e.clientY - panStartY;
+    applyTransform();
+  });
+  window.addEventListener('mouseup', () => {
+    isPanning = false;
+    document.getElementById('treeArea').classList.remove('panning');
+  });
+  // Wheel zoom
+  area.addEventListener('wheel', e => {
+    e.preventDefault();
+    const delta = e.deltaY > 0 ? -0.08 : 0.08;
+    const oldScale = viewScale;
+    viewScale = Math.max(0.2, Math.min(3, viewScale + delta));
+    // Zoom toward cursor
+    const rect = area.getBoundingClientRect();
+    const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+    viewX = mx - (mx - viewX) * (viewScale / oldScale);
+    viewY = my - (my - viewY) * (viewScale / oldScale);
+    applyTransform();
+  }, { passive: false });
+})();
+
+// ─── Drag nodes ────────────────────────────────────────────
+let dragNode = null, dragOffsetX = 0, dragOffsetY = 0, dragMemberId = null, didDrag = false;
+
+function initNodeDrag(el, memberId) {
+  el.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    dragNode = el; dragMemberId = memberId; didDrag = false;
+    const pos = nodePositions[memberId];
+    dragOffsetX = e.clientX / viewScale - pos.x;
+    dragOffsetY = e.clientY / viewScale - pos.y;
+    el.classList.add('dragging');
+  });
+}
+
+window.addEventListener('mousemove', e => {
+  if (!dragNode) return;
+  didDrag = true;
+  const nx = e.clientX / viewScale - dragOffsetX;
+  const ny = e.clientY / viewScale - dragOffsetY;
+  nodePositions[dragMemberId] = { x: nx, y: ny };
+  dragNode.style.left = (nx - 85) + 'px';
+  dragNode.style.top = (ny - 55) + 'px';
+  drawEdges();
+});
+
+window.addEventListener('mouseup', () => {
+  if (dragNode) {
+    dragNode.classList.remove('dragging');
+    dragNode = null; dragMemberId = null;
+  }
+});
+
+// ─── Tree Rendering ────────────────────────────────────────
+const NODE_W = 170, NODE_H = 110, GAP_X = 50, GAP_Y = 100;
+
+function renderTree() {
+  const container = document.getElementById('treeContainer');
+
+  if (members.length === 0) {
+    container.innerHTML = '<div class="tree-empty"><div class="icon">🌳</div><p>Add family members to build your tree</p></div>';
+    document.getElementById('treeLines').innerHTML = '';
+    return;
+  }
+
+  // Build adjacency maps
+  const parentOf = {}; // parentOf[A] = [children of A]
+  const childOf = {};  // childOf[A] = [parents of A]
+  const spouseOf = {};
+  const siblingOf = {};
+  relationships.forEach(r => {
+    if (r.type === 'parent') { (parentOf[r.from] = parentOf[r.from] || []).push(r.to); }
+    if (r.type === 'child') { (childOf[r.from] = childOf[r.from] || []).push(r.to); }
+    if (r.type === 'spouse') { (spouseOf[r.from] = spouseOf[r.from] || []).push(r.to); }
+    if (r.type === 'sibling') { (siblingOf[r.from] = siblingOf[r.from] || []).push(r.to); }
+  });
+
+  // Group spouses together as "family units"
+  const visited = new Set();
+  const spouseGroups = []; // each is array of member ids placed together
+  members.forEach(m => {
+    if (visited.has(m.id)) return;
+    const group = [m.id];
+    visited.add(m.id);
+    (spouseOf[m.id] || []).forEach(sid => {
+      if (!visited.has(sid)) { group.push(sid); visited.add(sid); }
+    });
+    spouseGroups.push(group);
+  });
+
+  // Assign generations via BFS from roots
+  const gen = {};
+  const roots = members.filter(m => !childOf[m.id] || childOf[m.id].length === 0);
+  if (roots.length === 0 && members.length > 0) roots.push(members[0]);
+
+  const bfsQueue = roots.map(r => ({ id: r.id, g: 0 }));
+  const bfsVisited = new Set();
+  while (bfsQueue.length) {
+    const { id, g } = bfsQueue.shift();
+    if (bfsVisited.has(id)) continue;
+    bfsVisited.add(id);
+    gen[id] = g;
+    // Spouses at same generation
+    (spouseOf[id] || []).forEach(sid => {
+      if (!bfsVisited.has(sid)) bfsQueue.push({ id: sid, g });
+    });
+    // Children one generation below
+    (parentOf[id] || []).forEach(cid => {
+      if (!bfsVisited.has(cid)) bfsQueue.push({ id: cid, g: g + 1 });
+    });
+    // Siblings same gen
+    (siblingOf[id] || []).forEach(sid => {
+      if (!bfsVisited.has(sid)) bfsQueue.push({ id: sid, g });
+    });
+  }
+  members.forEach(m => { if (gen[m.id] === undefined) gen[m.id] = 0; });
+
+  // Group spouse groups by generation (use min gen of members in group)
+  const genGroups = {}; // gen -> array of spouse groups
+  spouseGroups.forEach(sg => {
+    const g = Math.min(...sg.map(id => gen[id]));
+    sg.forEach(id => gen[id] = g); // normalize spouse gen
+    (genGroups[g] = genGroups[g] || []).push(sg);
+  });
+
+  // Layout: position each generation row, spouses side by side
+  const genKeys = Object.keys(genGroups).map(Number).sort();
+
+  // Only recalc positions for new members (keep dragged positions)
+  const prevPositions = { ...nodePositions };
+  const freshPositions = {};
+
+  genKeys.forEach(g => {
+    const row = genGroups[g];
+    // Flatten to count total slots
+    let totalSlots = 0;
+    row.forEach(sg => { totalSlots += sg.length; });
+    const totalW = totalSlots * NODE_W + (totalSlots - 1) * GAP_X;
+    let curX = 400 - totalW / 2;
+    const y = 60 + g * (NODE_H + GAP_Y);
+
+    row.forEach(sg => {
+      sg.forEach(id => {
+        const cx = curX + NODE_W / 2;
+        const cy = y + NODE_H / 2;
+        freshPositions[id] = { x: cx, y: cy };
+        // Keep previous dragged position if exists
+        if (!prevPositions[id]) {
+          nodePositions[id] = { x: cx, y: cy };
+        }
+        curX += NODE_W + GAP_X;
+      });
+    });
+  });
+
+  // Remove positions for deleted members
+  Object.keys(nodePositions).forEach(id => {
+    if (!members.find(m => m.id === id)) delete nodePositions[id];
+  });
+  // Add positions for new members
+  Object.keys(freshPositions).forEach(id => {
+    if (!nodePositions[id]) nodePositions[id] = freshPositions[id];
+  });
+
+  // Render nodes
+  let html = '';
+  members.forEach(m => {
+    const pos = nodePositions[m.id];
+    if (!pos) return;
+    const x = pos.x - NODE_W / 2, y = pos.y - NODE_H / 2;
+    const color = m.gender === 'male' ? 'var(--male)' : m.gender === 'female' ? 'var(--female)' : 'var(--other)';
+    const avatarHtml = m.photo
+      ? `<img src="${m.photo}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;margin:0 auto 8px;display:block;">`
+      : `<div class="node-avatar" style="background:${color}">${(m.firstName[0] || '').toUpperCase()}</div>`;
+    html += `<div class="tree-node" id="node-${m.id}" style="left:${x}px;top:${y}px;width:${NODE_W}px;" data-mid="${m.id}">
+      ${avatarHtml}
+      <div class="node-name">${esc(m.firstName)} ${esc(m.lastName)}</div>
+      <div class="node-dates">${m._privacyRedacted ? '🔒' : (m.birthDate || '') + (m.deathDate ? ' – ' + m.deathDate : '')}</div>
+    </div>`;
+  });
+  container.innerHTML = html;
+
+  // Wire up drag + click on each node
+  container.querySelectorAll('.tree-node').forEach(el => {
+    const mid = el.dataset.mid;
+    initNodeDrag(el, mid);
+    el.addEventListener('click', e => {
+      if (!didDrag) selectMember(mid);
+    });
+  });
+
+  drawEdges();
+}
+
+function drawEdges() {
+  const svg = document.getElementById('treeLines');
+  let paths = '';
+
+  const drawn = new Set();
+  relationships.forEach(r => {
+    const p1 = nodePositions[r.from], p2 = nodePositions[r.to];
+    if (!p1 || !p2) return;
+    const key = [r.from, r.to, r.type].sort().join('|');
+    if (drawn.has(key)) return;
+    drawn.add(key);
+
+    if (r.type === 'parent') {
+      // Curved vertical line from parent (bottom) to child (top)
+      const midY = (p1.y + p2.y) / 2;
+      paths += `<path d="M${p1.x},${p1.y + NODE_H/2} C${p1.x},${midY} ${p2.x},${midY} ${p2.x},${p2.y - NODE_H/2}"/>`;
+    } else if (r.type === 'spouse') {
+      // Horizontal dashed line between spouses
+      paths += `<path class="spouse-line" d="M${p1.x + NODE_W/2},${p1.y} L${p2.x - NODE_W/2},${p2.y}"/>`;
+    } else if (r.type === 'sibling') {
+      // Subtle arc between siblings
+      const midY = Math.min(p1.y, p2.y) - 30;
+      paths += `<path class="sibling-line" d="M${p1.x},${p1.y - NODE_H/2} Q${(p1.x+p2.x)/2},${midY} ${p2.x},${p2.y - NODE_H/2}"/>`;
+    }
+  });
+  svg.innerHTML = paths;
+  applyTreeHighlights();
+}
+
+// ─── Member CRUD ───────────────────────────────────────────
+// ─── Deceased toggle ───────────────────────────────────────
+function toggleDeathDate() {
+  const checked = document.getElementById('memDeceased').checked;
+  document.getElementById('deathDateGroup').style.display = checked ? 'block' : 'none';
+  if (!checked) document.getElementById('memDeath').value = '';
+}
+
+// ─── Photo preview ─────────────────────────────────────────
+let pendingPhotoBase64 = null;
+document.addEventListener('DOMContentLoaded', () => {
+  const photoInput = document.getElementById('memPhoto');
+  if (photoInput) photoInput.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file) { pendingPhotoBase64 = null; document.getElementById('memPhotoPreview').style.display = 'none'; return; }
+    const reader = new FileReader();
+    reader.onload = ev => {
+      pendingPhotoBase64 = ev.target.result;
+      const preview = document.getElementById('memPhotoPreview');
+      preview.src = pendingPhotoBase64;
+      preview.style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+  });
+});
+
+// ─── Auto-layout ───────────────────────────────────────────
+function autoLayout() {
+  if (members.length === 0) return;
+  nodePositions = {};
+  renderTree();
+  treeResetView();
+  toast('Auto-layout applied');
+}
+
+// ─── Export Tree ───────────────────────────────────────────
+async function exportTree(format) {
+  if (members.length === 0) { toast('Nothing to export', true); return; }
+  toast('Preparing export…');
+
+  const viewport = document.getElementById('treeViewport');
+  const container = document.getElementById('treeContainer');
+  const svg = document.getElementById('treeLines');
+
+  // Compute bounding box of all nodes
+  const nodes = container.querySelectorAll('.tree-node');
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  nodes.forEach(n => {
+    const l = parseFloat(n.style.left), t = parseFloat(n.style.top);
+    const w = n.offsetWidth, h = n.offsetHeight;
+    minX = Math.min(minX, l); minY = Math.min(minY, t);
+    maxX = Math.max(maxX, l + w); maxY = Math.max(maxY, t + h);
+  });
+  const pad = 40;
+  const totalW = maxX - minX + pad * 2;
+  const totalH = maxY - minY + pad * 2;
+
+  // Save current transform, reset for capture
+  const savedTransform = viewport.style.transform;
+  viewport.style.transform = `translate(${-minX + pad}px, ${-minY + pad}px) scale(1)`;
+
+  try {
+    const canvas = await html2canvas(viewport, {
+      backgroundColor: '#0f172a',
+      width: totalW,
+      height: totalH,
+      x: 0, y: 0,
+      scrollX: 0, scrollY: 0,
+      useCORS: true,
+      scale: 2,
+      logging: false,
+    });
+
+    if (format === 'png') {
+      const link = document.createElement('a');
+      link.download = 'family-tree.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      toast('PNG exported!');
+    } else {
+      const { jsPDF } = window.jspdf;
+      const imgData = canvas.toDataURL('image/png');
+      const pxW = canvas.width, pxH = canvas.height;
+      // Landscape or portrait based on aspect ratio
+      const orientation = pxW > pxH ? 'l' : 'p';
+      const pdf = new jsPDF({ orientation, unit: 'px', format: [pxW, pxH] });
+      pdf.addImage(imgData, 'PNG', 0, 0, pxW, pxH);
+      pdf.save('family-tree.pdf');
+      toast('PDF exported!');
+    }
+  } catch (err) {
+    console.error('Export failed:', err);
+    toast('Export failed — see console', true);
+  } finally {
+    viewport.style.transform = savedTransform;
+  }
+}
+
+function openAddMember() {
+  document.getElementById('memberModalTitle').textContent = 'Add Family Member';
+  document.getElementById('memberId').value = '';
+  document.getElementById('memFirstName').value = '';
+  document.getElementById('memLastName').value = '';
+  document.getElementById('memGender').value = 'male';
+  document.getElementById('memBirth').value = '';
+  document.getElementById('memDeath').value = '';
+  document.getElementById('memBio').value = '';
+  document.getElementById('memDeceased').checked = false;
+  document.getElementById('deathDateGroup').style.display = 'none';
+  document.getElementById('memPhoto').value = '';
+  document.getElementById('memPhotoPreview').style.display = 'none';
+  pendingPhotoBase64 = null;
+  document.getElementById('deleteBtn').style.display = 'none';
+  document.getElementById('relSection').style.display = 'none';
+  document.getElementById('memberError').style.display = 'none';
+  document.getElementById('memberModal').classList.add('active');
+}
+
+function openEditMember(id) {
+  const m = members.find(x => x.id === id);
+  if (!m) return;
+  document.getElementById('memberModalTitle').textContent = 'Edit Member';
+  document.getElementById('memberId').value = m.id;
+  document.getElementById('memFirstName').value = m.firstName;
+  document.getElementById('memLastName').value = m.lastName;
+  document.getElementById('memGender').value = m.gender;
+  document.getElementById('memBirth').value = m.birthDate || '';
+  document.getElementById('memDeath').value = m.deathDate || '';
+  document.getElementById('memBio').value = m.bio || '';
+  const isDeceased = !!m.deathDate;
+  document.getElementById('memDeceased').checked = isDeceased;
+  document.getElementById('deathDateGroup').style.display = isDeceased ? 'block' : 'none';
+  document.getElementById('memPhoto').value = '';
+  pendingPhotoBase64 = null;
+  const preview = document.getElementById('memPhotoPreview');
+  if (m.photo) { preview.src = m.photo; preview.style.display = 'block'; }
+  else { preview.style.display = 'none'; }
+  document.getElementById('deleteBtn').style.display = 'block';
+  document.getElementById('memberError').style.display = 'none';
+
+  // Show relationships
+  const relSection = document.getElementById('relSection');
+  relSection.style.display = 'block';
+  renderRelationships(id);
+  populateRelTargets(id);
+
+  document.getElementById('memberModal').classList.add('active');
+}
+
+function renderRelationships(memberId) {
+  const rels = relationships.filter(r => r.from === memberId);
+  const list = document.getElementById('relList');
+  if (rels.length === 0) {
+    list.innerHTML = '<p style="color:var(--text2);font-size:12px;">No relationships yet</p>';
+    return;
+  }
+  list.innerHTML = rels.map(r => {
+    const target = members.find(m => m.id === r.to);
+    return `<span class="rel-badge">${r.type} → ${target ? esc(target.firstName) : '?'}
+      <span style="cursor:pointer;margin-left:4px;" onclick="removeRelationship('${r.id}')">✕</span></span>`;
+  }).join(' ');
+}
+
+function populateRelTargets(excludeId) {
+  const sel = document.getElementById('relTarget');
+  sel.innerHTML = members.filter(m => m.id !== excludeId).map(m =>
+    `<option value="${m.id}">${esc(m.firstName)} ${esc(m.lastName)}</option>`
+  ).join('');
+}
+
+async function addRelationship() {
+  const from = document.getElementById('memberId').value;
+  const to = document.getElementById('relTarget').value;
+  const type = document.getElementById('relType').value;
+  if (!from || !to) return;
+  try {
+    await api(currentTreeId ? `/trees/${currentTreeId}/relationships` : '/relationships', { method: 'POST', body: { from, to, type }});
+    await loadData();
+    renderRelationships(from);
+    populateRelTargets(from);
+    toast('Relationship added');
+  } catch (err) { toast(err.message, true); }
+}
+
+async function removeRelationship(id) {
+  try {
+    await api(currentTreeId ? `/trees/${currentTreeId}/relationships/${id}` : `/relationships/${id}`, { method: 'DELETE' });
+    await loadData();
+    const mid = document.getElementById('memberId').value;
+    if (mid) { renderRelationships(mid); populateRelTargets(mid); }
+    toast('Relationship removed');
+  } catch (err) { toast(err.message, true); }
+}
+
+async function saveMember(e) {
+  e.preventDefault();
+  const id = document.getElementById('memberId').value;
+  const body = {
+    firstName: document.getElementById('memFirstName').value,
+    lastName: document.getElementById('memLastName').value,
+    gender: document.getElementById('memGender').value,
+    birthDate: document.getElementById('memBirth').value || null,
+    deathDate: document.getElementById('memDeath').value || null,
+    bio: document.getElementById('memBio').value,
+    photo: pendingPhotoBase64 || (id ? undefined : null)
+  };
+  if (pendingPhotoBase64 === null && !id) body.photo = null;
+  try {
+    if (id) {
+      await api(currentTreeId ? `/trees/${currentTreeId}/members/${id}` : `/members/${id}`, { method: 'PUT', body });
+      toast('Member updated');
+    } else {
+      const created = await api(currentTreeId ? `/trees/${currentTreeId}/members` : '/members', { method: 'POST', body });
+      selectedMemberId = created.id;
+      toast('Member added');
+    }
+    closeModal('memberModal');
+    await loadData();
+  } catch (err) {
+    const el = document.getElementById('memberError');
+    el.textContent = err.message; el.style.display = 'block';
+  }
+}
+
+async function deleteMember() {
+  const id = document.getElementById('memberId').value;
+  if (!id || !confirm('Delete this family member?')) return;
+  try {
+    await api(currentTreeId ? `/trees/${currentTreeId}/members/${id}` : `/members/${id}`, { method: 'DELETE' });
+    selectedMemberId = null;
+    closeModal('memberModal');
+    await loadData();
+    toast('Member deleted');
+  } catch (err) { toast(err.message, true); }
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+
+// ─── Create Tree ───────────────────────────────────────────
+function openCreateTree() {
+  document.getElementById('newTreeName').value = '';
+  document.getElementById('newTreeDesc').value = '';
+  document.getElementById('createTreeModal').classList.add('active');
+}
+
+async function createTree(e) {
+  e.preventDefault();
+  try {
+    const tree = await api('/trees', { method: 'POST', body: {
+      name: document.getElementById('newTreeName').value,
+      description: document.getElementById('newTreeDesc').value
+    }});
+    currentTreeId = tree.id;
+    localStorage.setItem('ft_currentTree', currentTreeId);
+    closeModal('createTreeModal');
+    nodePositions = {};
+    await loadTrees();
+    toast('Tree created!');
+  } catch (err) { toast(err.message, true); }
+}
+
+// ─── Manage Tree Modal ────────────────────────────────────
+function showManageTab(tab) {
+  document.querySelectorAll('#manageTreeModal .tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('#manageTreeModal .tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector(`#manageTreeModal .tab-btn[onclick*="${tab}"]`).classList.add('active');
+  document.getElementById('tab-' + tab).classList.add('active');
+}
+
+// ─── GEDCOM Import/Export ──────────────────────────────
+function exportGedcom() {
+  if (!currentTreeId) { toast('No tree selected', true); return; }
+  window.location.href = `/api/trees/${currentTreeId}/export/gedcom`;
+}
+
+function openImportGedcom() {
+  if (!currentTreeId) { toast('No tree selected', true); return; }
+  document.getElementById('gedcomFileInput').value = '';
+  document.getElementById('gedcomImportResult').style.display = 'none';
+  document.getElementById('gedcomImportModal').classList.add('active');
+}
+
+async function doGedcomImport() {
+  const fileInput = document.getElementById('gedcomFileInput');
+  const resultDiv = document.getElementById('gedcomImportResult');
+  if (!fileInput.files.length) { toast('Please select a .ged file', true); return; }
+  const file = fileInput.files[0];
+  const text = await file.text();
+  try {
+    const data = await apiFetch(`/api/trees/${currentTreeId}/import/gedcom`, {
+      method: 'POST', body: JSON.stringify({ gedcom: text })
+    });
+    resultDiv.style.display = 'block';
+    resultDiv.innerHTML = `<div style="color:var(--success);font-weight:600;">✅ Imported ${data.imported} members, ${data.relationshipsCreated} relationships</div>`;
+    await loadMembers();
+    renderTree();
+  } catch (err) {
+    resultDiv.style.display = 'block';
+    resultDiv.innerHTML = `<div style="color:var(--danger);">❌ ${esc(err.message)}</div>`;
+  }
+}
+
+// ─── Relationship Calculator ──────────────────────────────
+function openRelCalc() {
+  if (!currentTreeId) { toast('No tree selected', true); return; }
+  const selFrom = document.getElementById('relCalcFrom');
+  const selTo = document.getElementById('relCalcTo');
+  const opts = '<option value="">— Select —</option>' + cachedMembers.map(m =>
+    `<option value="${m.id}">${m.firstName} ${m.lastName}</option>`
+  ).join('');
+  selFrom.innerHTML = opts;
+  selTo.innerHTML = opts;
+  document.getElementById('relCalcResult').style.display = 'none';
+  document.getElementById('relCalcModal').classList.add('active');
+}
+
+async function calcRelationship() {
+  const from = document.getElementById('relCalcFrom').value;
+  const to = document.getElementById('relCalcTo').value;
+  const resultDiv = document.getElementById('relCalcResult');
+  if (!from || !to) { resultDiv.style.display = 'none'; return; }
+  if (from === to) {
+    resultDiv.style.display = 'block';
+    document.getElementById('relCalcLabel').textContent = '🪞 Self';
+    document.getElementById('relCalcPath').textContent = '';
+    return;
+  }
+  try {
+    const data = await api(`/trees/${currentTreeId}/relationship?from=${from}&to=${to}`);
+    resultDiv.style.display = 'block';
+    document.getElementById('relCalcLabel').textContent = data.relationship;
+    if (data.path && data.path.length > 0) {
+      document.getElementById('relCalcPath').textContent = data.path.map(p => p.name).join(' → ');
+    } else {
+      document.getElementById('relCalcPath').textContent = '';
+    }
+  } catch (err) {
+    resultDiv.style.display = 'block';
+    document.getElementById('relCalcLabel').textContent = 'Error';
+    document.getElementById('relCalcPath').textContent = err.message;
+  }
+}
+
+async function openManageTree() {
+  if (!currentTreeId) { toast('No tree selected', true); return; }
+  const tree = userTrees.find(t => t.id === currentTreeId);
+  if (!tree) return;
+  document.getElementById('manageTreeTitle').textContent = 'Manage: ' + tree.name;
+  showManageTab('collabs');
+  document.getElementById('manageTreeModal').classList.add('active');
+  await Promise.all([loadCollaborators(), loadTreeInvites(), loadShareLinks(), loadPrivacySettings()]);
+}
+
+async function loadPrivacySettings() {
+  const tree = userTrees.find(t => t.id === currentTreeId);
+  if (!tree) return;
+  const hideLiving = tree.privacySettings?.hideLivingDetails !== false; // default true
+  document.getElementById('privacyHideLiving').checked = hideLiving;
+  // Only owner can change
+  const role = tree.role;
+  document.getElementById('privacyHideLiving').disabled = role !== 'owner';
+}
+
+async function savePrivacySettings() {
+  try {
+    const res = await apiFetch(`/api/trees/${currentTreeId}`, { method: 'PUT', body: JSON.stringify({
+      privacySettings: { hideLivingDetails: document.getElementById('privacyHideLiving').checked }
+    })});
+    // Update local cache
+    const idx = userTrees.findIndex(t => t.id === currentTreeId);
+    if (idx !== -1) userTrees[idx] = res;
+    toast('Privacy settings saved');
+  } catch (err) { toast(err.message, true); }
+}
+
+async function loadCollaborators() {
+  try {
+    const collabs = await api(`/trees/${currentTreeId}/collaborators`);
+    const div = document.getElementById('collabList');
+    if (collabs.length === 0) {
+      div.innerHTML = '<p style="color:var(--text2);font-size:13px;">No collaborators yet. Send an invitation!</p>';
+      return;
+    }
+    const tree = userTrees.find(t => t.id === currentTreeId);
+    const isOwner = tree && tree.role === 'owner';
+    div.innerHTML = collabs.map(c => `
+      <div class="collab-item">
+        <div>
+          <div class="collab-info">${esc(c.userName || c.userId)}</div>
+          <div class="collab-role">${c.role}${c.isOwner ? ' (owner)' : ''}</div>
+        </div>
+        ${!c.isOwner && isOwner ? `
+        <div class="collab-actions">
+          <select onchange="changeCollabRole('${c.userId}', this.value)">
+            ${['editor','contributor','viewer'].map(r => `<option value="${r}" ${r===c.role?'selected':''}>${r}</option>`).join('')}
+          </select>
+          <button class="btn-sm btn-danger" onclick="removeCollab('${c.userId}')">Remove</button>
+        </div>` : ''}
+      </div>
+    `).join('');
+  } catch (err) { document.getElementById('collabList').innerHTML = `<p style="color:var(--danger);font-size:13px;">${esc(err.message)}</p>`; }
+}
+
+async function changeCollabRole(userId, role) {
+  try {
+    await api(`/trees/${currentTreeId}/collaborators/${userId}`, { method: 'PUT', body: { role }});
+    toast('Role updated');
+    await loadCollaborators();
+  } catch (err) { toast(err.message, true); }
+}
+
+async function removeCollab(userId) {
+  if (!confirm('Remove this collaborator?')) return;
+  try {
+    await api(`/trees/${currentTreeId}/collaborators/${userId}`, { method: 'DELETE' });
+    toast('Collaborator removed');
+    await loadCollaborators();
+  } catch (err) { toast(err.message, true); }
+}
+
+async function loadTreeInvites() {
+  try {
+    const invites = await api(`/trees/${currentTreeId}/invitations`);
+    const div = document.getElementById('inviteList');
+    if (invites.length === 0) {
+      div.innerHTML = '<p style="color:var(--text2);font-size:13px;">No pending invitations</p>';
+      return;
+    }
+    div.innerHTML = invites.map(inv => `
+      <div class="invite-item">
+        <div>
+          <span>${esc(inv.email)}</span>
+          <span class="collab-role" style="margin-left:8px;">${inv.role}</span>
+          <span style="font-size:11px;color:var(--text2);margin-left:8px;">${inv.status}</span>
+        </div>
+        <button class="btn-sm btn-danger" onclick="revokeInvite('${inv.id}')">Revoke</button>
+      </div>
+    `).join('');
+  } catch (err) { document.getElementById('inviteList').innerHTML = `<p style="color:var(--danger);font-size:13px;">${esc(err.message)}</p>`; }
+}
+
+async function sendInvite() {
+  const email = document.getElementById('inviteEmail').value.trim();
+  const role = document.getElementById('inviteRole').value;
+  if (!email) return toast('Enter an email', true);
+  try {
+    await api(`/trees/${currentTreeId}/invitations`, { method: 'POST', body: { email, role }});
+    document.getElementById('inviteEmail').value = '';
+    toast('Invitation sent!');
+    await loadTreeInvites();
+  } catch (err) { toast(err.message, true); }
+}
+
+async function revokeInvite(invId) {
+  try {
+    await api(`/trees/${currentTreeId}/invitations/${invId}`, { method: 'DELETE' });
+    toast('Invitation revoked');
+    await loadTreeInvites();
+  } catch (err) { toast(err.message, true); }
+}
+
+async function loadShareLinks() {
+  try {
+    const links = await api(`/trees/${currentTreeId}/share-links`);
+    const div = document.getElementById('shareLinkList');
+    if (links.length === 0) {
+      div.innerHTML = '<p style="color:var(--text2);font-size:13px;">No share links</p>';
+      return;
+    }
+    div.innerHTML = links.map(l => `
+      <div class="link-item">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="collab-role">${l.role}</span>
+          <div>
+            <button class="btn-sm btn-secondary" onclick="copyLink('${l.token}')">Copy</button>
+            <button class="btn-sm btn-danger" onclick="revokeLink('${l.id}')">Revoke</button>
+          </div>
+        </div>
+        <div class="link-token">${location.origin}/join/${l.token}</div>
+        <div class="link-meta">Uses: ${l.useCount || 0}${l.maxUses ? '/' + l.maxUses : ''} · Created: ${new Date(l.createdAt).toLocaleDateString()}</div>
+      </div>
+    `).join('');
+  } catch (err) { document.getElementById('shareLinkList').innerHTML = `<p style="color:var(--danger);font-size:13px;">${esc(err.message)}</p>`; }
+}
+
+async function createShareLink() {
+  const role = document.getElementById('linkRole').value;
+  try {
+    await api(`/trees/${currentTreeId}/share-links`, { method: 'POST', body: { role }});
+    toast('Share link created!');
+    await loadShareLinks();
+  } catch (err) { toast(err.message, true); }
+}
+
+function copyLink(token) {
+  const url = `${location.origin}/join/${token}`;
+  navigator.clipboard.writeText(url).then(() => toast('Link copied!')).catch(() => {
+    // Fallback
+    const ta = document.createElement('textarea'); ta.value = url; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    toast('Link copied!');
+  });
+}
+
+async function revokeLink(linkId) {
+  try {
+    await api(`/trees/${currentTreeId}/share-links/${linkId}`, { method: 'DELETE' });
+    toast('Share link revoked');
+    await loadShareLinks();
+  } catch (err) { toast(err.message, true); }
+}
+
+// ─── Pending Invitations ──────────────────────────────────
+async function openPendingInvites() {
+  await loadPendingInvites();
+  const div = document.getElementById('pendingInvitesList');
+  if (pendingInvites.length === 0) {
+    div.innerHTML = '<p style="color:var(--text2);font-size:13px;">No pending invitations</p>';
+  } else {
+    div.innerHTML = pendingInvites.map(inv => `
+      <div class="pending-invite">
+        <div>
+          <strong>${esc(inv.treeName || 'Unknown tree')}</strong>
+          <span style="color:var(--text2);margin-left:6px;">as ${inv.role}</span>
+          <div style="font-size:11px;color:var(--text2);">From: ${esc(inv.inviterName || inv.invitedBy || '?')}</div>
+        </div>
+        <div class="invite-actions">
+          <button class="btn-sm btn-primary" onclick="acceptInvite('${inv.id}')">Accept</button>
+          <button class="btn-sm btn-danger" onclick="declineInvite('${inv.id}')">Decline</button>
+        </div>
+      </div>
+    `).join('');
+  }
+  document.getElementById('pendingInvitesModal').classList.add('active');
+}
+
+async function acceptInvite(invId) {
+  try {
+    await api(`/invitations/${invId}/accept`, { method: 'POST' });
+    toast('Invitation accepted!');
+    await loadPendingInvites();
+    await loadTrees();
+    openPendingInvites(); // refresh the list
+  } catch (err) { toast(err.message, true); }
+}
+
+async function declineInvite(invId) {
+  try {
+    await api(`/invitations/${invId}/decline`, { method: 'POST' });
+    toast('Invitation declined');
+    await loadPendingInvites();
+    openPendingInvites();
+  } catch (err) { toast(err.message, true); }
+}
+
+// ─── Auto-login on load ────────────────────────────────────
+(async () => {
+  if (token) {
+    try {
+      currentUser = await api('/auth/me');
+      showApp();
+    } catch { handleLogout(); }
+  }
+})();
+</script>
+</body>
+</html>
